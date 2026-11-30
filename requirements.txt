@@ -1,0 +1,14 @@
+catboost
+cartopy
+joblib
+matplotlib
+netCDF4
+numpy
+openpyxl
+optuna
+pandas
+requests
+scikit-learn
+scipy
+xarray
+xgboost

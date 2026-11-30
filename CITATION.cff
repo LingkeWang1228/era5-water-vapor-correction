@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the associated article when using these research workflows."
+title: "Radiosonde-informed correction of ERA5 integrated water vapour"
+type: software
+authors:
+  - given-names: Lingke
+    family-names: Wang
+    orcid: "https://orcid.org/0009-0009-0768-0436"
+  - given-names: Hansjörg
+    family-names: Kutterer
+preferred-citation:
+  type: article
+  title: "Radiosonde-informed machine learning correction of ERA5 integrated water vapor: spatiotemporal generalization and external GNSS evaluation"
+  authors:
+    - given-names: Lingke
+      family-names: Wang
+      orcid: "https://orcid.org/0009-0009-0768-0436"
+    - given-names: Hansjörg
+      family-names: Kutterer
+  journal: "Atmospheric Research"
+  year: 2026
+  doi: "10.1016/j.atmosres.2026.109379"
