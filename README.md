@@ -27,6 +27,8 @@ The station holdout, grouped cross-validation and independent temporal test eval
 
 Wang, L., & Kutterer, H. Radiosonde-informed machine learning correction of ERA5 integrated water vapor: spatiotemporal generalization and external GNSS evaluation. *Atmospheric Research*, 345, 109379. Online October 2026, February 2027 issue. [Article](https://doi.org/10.1016/j.atmosres.2026.109379) · [Open-access full text at KIT](https://publikationen.bibliothek.kit.edu/en/1000198087)
 
+The unchanged [article PDF](paper/wang-kutterer-era5-atmospheric-research.pdf) by Lingke Wang and Hansjörg Kutterer is redistributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Publisher record](https://doi.org/10.1016/j.atmosres.2026.109379)
+
 ## Archive and licence
 
 The research scripts are adapted from the [Zenodo v1.0.0 archive](https://doi.org/10.5281/zenodo.22936890) by Lingke Wang and Hansjörg Kutterer under [CC BY 4.0](LICENSE.txt). This GitHub edition replaces machine-specific paths with configurable paths and adds documentation and a synthetic inference check. It preserves the underlying model and evaluation logic. The DOI points to the original archive.
