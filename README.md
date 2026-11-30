@@ -2,26 +2,35 @@
 
 This workflow estimates radiosonde-minus-ERA5 integrated water vapour (IWV) bias using separate warm- and cold-season CatBoost models. The corrected product adds the predicted bias to ERA5 IWV. The code covers feature construction, physical station and launch-epoch deduplication, training, validation, and station and grid inference.
 
-## Data and configuration
-
-See [data sources](DATA_SOURCES.md). Obtain the radiosonde profiles, ERA5, VMF3, terrain and climate inputs and GNSS observations from their providers. Model artifacts and research data are supplied separately by the user. The core feature names and height eligibility rule are in `code/model/47_station_heldout_training.py`.
-
-Set `ERA5_IWV_ROOT` to the external research data directory. Some scripts resolve manifests and caches relative to their own directories or expose command-line options. Inspect each step before running it. The station-pair audit also requires a separate `ERA5_IWV_PAIR_PIPELINE` directory with source-specific station-pair tables and helper modules. MATLAB ERA5 preprocessing requires authorised helper code on `ERA5_IWV_MATLAB_HELPERS`. Use an isolated work directory for input preparation and output. The GNSS download and DEM retrieval scripts contact external providers when run.
-
 ## Quick start
 
-Use a Python environment with the packages in `requirements.txt`. Some preprocessing uses MATLAB. Run the synthetic check from this repository directory.
+Run from the repository root with Python 3.11 or later. The example creates temporary input tables and model artifacts.
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install catboost joblib numpy openpyxl pandas scikit-learn
 python -B examples/synthetic_inference.py
 ```
 
-The check creates a small CatBoost artifact, runs the research inference function and checks height eligibility and corrected IWV arithmetic. It uses synthetic data throughout.
+The check runs the same batch inference command used for study feature tables. It checks height eligibility and corrected IWV arithmetic on synthetic CSV and Excel inputs.
+
+## Seasonal training and batch inference
+
+Install the research dependencies with `python -m pip install -r requirements.txt`. Set `ERA5_IWV_ROOT` to the study data directory with `igra2_europe_2021_2025.xlsx` and `rs_list.xlsx`. Supply processed IGRA and University of Wyoming station workbooks named `TRAIN_dataset_*.xlsx`.
+
+```sh
+python code/model/47_station_heldout_training.py train --season summer --igra-dir path/to/igra --uow-dir path/to/uow --model-root path/to/models
+python code/model/47_station_heldout_training.py infer --season summer --model-root path/to/models path/to/features path/to/results
+```
+
+Training writes the seasonal CatBoost model, scaler, metadata and evaluation tables. Inference reads CSV or Excel tables with the `FEATURES` columns in the [model script](code/model/47_station_heldout_training.py), and writes outputs to a separate directory. Rows above the model height limit receive an eligibility flag and blank predictions. Use model and scaler files from a trusted source.
+
+## Study data and archived analyses
+
+See [data sources](DATA_SOURCES.md) for provider links. The study scripts under `code/preprocessing`, `code/validation`, `code/gnss` and `code/grid` consume the original manifests, collocations, processed tables, model configurations or local helper modules. Use their CLI help when available and follow the file inputs declared in each script. Set `ERA5_IWV_PAIR_PIPELINE` for the station-pair audits and `ERA5_IWV_MATLAB_HELPERS` for MATLAB preprocessing. GNSS download and DEM retrieval scripts contact their respective providers.
 
 ## Evaluation
 
-The station holdout, grouped cross-validation and independent temporal test evaluate performance against radiosondes. External GNSS comparisons use a separate collocation and evaluation workflow in `code/gnss`. Consult the paper for both sets of results and their differences. `code/grid` contains gridded inference and plotting. Full study reproduction requires the original input schemas, station tables, preprocessing helpers and archived model configurations.
+The station holdout, grouped cross-validation and independent temporal test evaluate performance against radiosondes. External GNSS comparisons use a separate collocation and evaluation workflow in `code/gnss`. The paper reports the two evaluations separately. In the study inventory, `source::station` identifies each physical station after the cross-provider station audit. Review this key before reusing the workflow on a different station inventory.
 
 ## Citation
 

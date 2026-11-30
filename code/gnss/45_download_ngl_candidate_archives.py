@@ -1,7 +1,7 @@
 """Download and CRC-check 2024/2025 NGL troposphere archives for spatial candidates."""
 from pathlib import Path
 from zipfile import ZipFile,BadZipFile
-import argparse,csv,os,random,shutil,time,urllib.request
+import argparse,os,random,shutil,time,urllib.request
 import pandas as pd
 
 def valid(path):

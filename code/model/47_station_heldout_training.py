@@ -1,7 +1,8 @@
 """Station-held-out CatBoost training, cached tuning, final all-station fit and inference."""
+import argparse
 import os
 from pathlib import Path
-import json,time
+import json
 import numpy as np,pandas as pd
 from catboost import CatBoostRegressor
 from sklearn.model_selection import GroupKFold
@@ -133,10 +134,61 @@ def train_pipeline(season,igra_dir=ROOT/'Training_data2_recomputed_igra',uow_dir
  (out/f'metadata_{season}.json').write_text(json.dumps(meta,indent=2),encoding='utf-8');print(all_comp.to_string(index=False));print(pd.DataFrame(bias_rows).to_string(index=False));print(json.dumps(meta,indent=2));return meta
 
 def infer_folder(season,input_dir,output_dir,model_root=ROOT/'final_station_heldout_models'):
- root=Path(model_root)/season;meta=json.loads((root/f'metadata_{season}.json').read_text());m=CatBoostRegressor();m.load_model(root/f'catboost_{season}.cbm');scaler=joblib.load(root/f'scaler_{season}.joblib');out=Path(output_dir);out.mkdir(parents=True,exist_ok=True)
- for p in sorted(Path(input_dir).glob('*')):
-  if p.suffix.lower() not in ('.xlsx','.csv'):continue
-  d=pd.read_excel(p) if p.suffix.lower()=='.xlsx' else pd.read_csv(p);missing=set(FEATURES)-set(d)
-  if missing:raise ValueError(f'{p.name}: missing {sorted(missing)}')
-  d[['Flag','month']]=d[['Flag','month']].astype(int);eligible=d.height<=meta['height_max_m'];d['model_height_eligible']=eligible;d['pred_bias']=np.nan;x=d.loc[eligible,FEATURES].copy();x[NUM]=scaler.transform(x[NUM]);d.loc[eligible,'pred_bias']=m.predict(x)*meta['y_std']+meta['y_mean'];d['corrected_iwv']=d.era5_iwv+d.pred_bias
-  target=out/p.name;(d.to_excel(target,index=False) if p.suffix.lower()=='.xlsx' else d.to_csv(target,index=False));print(f'inference {p.name}: eligible={eligible.sum()}/{len(d)}')
+    source, output = Path(input_dir), Path(output_dir)
+    if source.resolve() == output.resolve():
+        raise ValueError("Use a separate output directory to preserve the input files.")
+    inputs = sorted(p for p in source.glob("*") if p.is_file() and p.suffix.lower() in (".xlsx", ".csv"))
+    if not inputs:
+        raise FileNotFoundError(f"No .csv or .xlsx input files in {source}")
+    root = Path(model_root) / season
+    metadata = json.loads((root / f"metadata_{season}.json").read_text(encoding="utf-8"))
+    model = CatBoostRegressor()
+    model.load_model(root / f"catboost_{season}.cbm")
+    scaler = joblib.load(root / f"scaler_{season}.joblib")
+    output.mkdir(parents=True, exist_ok=True)
+    for path in inputs:
+        excel = path.suffix.lower() == ".xlsx"
+        data = pd.read_excel(path) if excel else pd.read_csv(path)
+        missing = set(FEATURES) - set(data)
+        if missing:
+            raise ValueError(f"{path.name}: missing {sorted(missing)}")
+        eligible = data.height <= metadata["height_max_m"]
+        data["model_height_eligible"] = eligible
+        data["pred_bias"] = np.nan
+        if eligible.any():
+            predictors = data.loc[eligible, FEATURES].copy()
+            predictors[CAT] = predictors[CAT].astype(int)
+            predictors[NUM] = scaler.transform(predictors[NUM])
+            data.loc[eligible, "pred_bias"] = model.predict(predictors) * metadata["y_std"] + metadata["y_mean"]
+        data["corrected_iwv"] = data.era5_iwv + data.pred_bias
+        target = output / path.name
+        if excel:
+            data.to_excel(target, index=False)
+        else:
+            data.to_csv(target, index=False)
+        print(f"inference {path.name}: eligible={eligible.sum()}/{len(data)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    train = commands.add_parser("train", help="Fit and evaluate one seasonal model.")
+    train.add_argument("--season", choices=("summer", "winter"), required=True)
+    train.add_argument("--igra-dir", type=Path, default=ROOT / "Training_data2_recomputed_igra")
+    train.add_argument("--uow-dir", type=Path, default=ROOT / "Training_data2_fixed" / "uow")
+    train.add_argument("--model-root", type=Path, default=ROOT / "final_station_heldout_models")
+    train.add_argument("--retune", action="store_true", help="Run Optuna tuning on the development stations.")
+    infer = commands.add_parser("infer", help="Apply a trained seasonal artifact to feature tables.")
+    infer.add_argument("--season", choices=("summer", "winter"), required=True)
+    infer.add_argument("--model-root", type=Path, default=ROOT / "final_station_heldout_models")
+    infer.add_argument("input_dir", type=Path)
+    infer.add_argument("output_dir", type=Path)
+    args = parser.parse_args()
+    if args.command == "train":
+        train_pipeline(args.season, args.igra_dir, args.uow_dir, args.model_root, force_retune=args.retune)
+    else:
+        infer_folder(args.season, args.input_dir, args.output_dir, args.model_root)
+
+
+if __name__ == "__main__":
+    main()
